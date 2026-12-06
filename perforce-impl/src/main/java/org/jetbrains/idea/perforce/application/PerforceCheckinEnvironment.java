@@ -24,7 +24,6 @@ import consulo.project.Project;
 import consulo.util.collection.ContainerUtil;
 import consulo.util.collection.MultiMap;
 import consulo.util.dataholder.Key;
-import consulo.util.lang.function.PairConsumer;
 import consulo.versionControlSystem.FilePath;
 import consulo.versionControlSystem.VcsException;
 import consulo.versionControlSystem.change.Change;
@@ -55,6 +54,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 public class PerforceCheckinEnvironment implements CheckinEnvironment {
     private static final Logger LOG = Logger.getInstance(PerforceCheckinEnvironment.class);
@@ -79,7 +79,7 @@ public class PerforceCheckinEnvironment implements CheckinEnvironment {
     @Override
     public @Nullable RefreshableOnComponent createAdditionalOptionsPanel(
         CheckinProjectPanel panel,
-        PairConsumer<Object, Object> additionalDataConsumer
+        BiConsumer<Object, Object> additionalDataConsumer
     ) {
         if (!PerforceSettings.getSettings(myProject).USE_PERFORCE_JOBS) {
             myOptionsCommitContext = null;
