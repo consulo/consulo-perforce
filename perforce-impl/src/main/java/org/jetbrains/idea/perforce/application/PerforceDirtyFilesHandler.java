@@ -2,25 +2,22 @@
 package org.jetbrains.idea.perforce.application;
 
 import consulo.application.progress.ProgressIndicator;
-import consulo.application.util.function.ThrowableComputable;
 import consulo.component.ProcessCanceledException;
 import consulo.component.messagebus.MessageBusConnection;
 import consulo.disposer.Disposable;
 import consulo.disposer.Disposer;
 import consulo.logging.Logger;
 import consulo.project.Project;
+import consulo.util.lang.function.ThrowableSupplier;
 import consulo.versionControlSystem.FilePath;
-import consulo.versionControlSystem.ProjectLevelVcsManager;
 import consulo.versionControlSystem.VcsException;
 import consulo.versionControlSystem.VcsMappingListener;
 import consulo.versionControlSystem.change.ChangeListManagerGate;
 import consulo.versionControlSystem.change.VcsDirtyScopeManager;
 import consulo.virtualFileSystem.VirtualFile;
 import consulo.virtualFileSystem.status.FileStatus;
-import org.jetbrains.idea.perforce.perforce.PerforceOfflineModeExitedListener;
 import org.jetbrains.idea.perforce.perforce.PerforceSettings;
 import org.jetbrains.idea.perforce.perforce.connections.P4EnvHelper;
-import org.jetbrains.idea.perforce.perforce.connections.P4EnvListener;
 
 import java.util.HashSet;
 import java.util.List;
@@ -55,9 +52,9 @@ public class PerforceDirtyFilesHandler {
     Disposer.register(parentDisposable, this::deactivate);
 
     MessageBusConnection connection = myProject.getMessageBus().connect(parentDisposable);
-    connection.subscribe(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED, (VcsMappingListener)this::cancelAndRescheduleTotalRescan);
-    connection.subscribe(PerforceSettings.OFFLINE_MODE_EXITED, (PerforceOfflineModeExitedListener)this::cancelAndRescheduleTotalRescan);
-    connection.subscribe(P4EnvHelper.P4_ENV_CHANGED, (P4EnvListener)this::cancelAndRescheduleTotalRescan);
+    connection.subscribe(VcsMappingListener.class, this::cancelAndRescheduleTotalRescan);
+    connection.subscribe(PerforceSettings.OFFLINE_MODE_EXITED, this::cancelAndRescheduleTotalRescan);
+    connection.subscribe(P4EnvHelper.P4_ENV_CHANGED, this::cancelAndRescheduleTotalRescan);
   }
 
   private void deactivate() {
@@ -85,7 +82,7 @@ public class PerforceDirtyFilesHandler {
   }
 
   public Set<String> scanAndGetMissingFiles(ChangeListManagerGate addGate, ProgressIndicator progress) throws VcsException {
-    ThrowableComputable<UnversionedScopeScanner.ScanResult, VcsException> scanner = createScanner();
+    ThrowableSupplier<UnversionedScopeScanner.ScanResult, VcsException> scanner = createScanner();
 
     progress.checkCanceled();
     UnversionedScopeScanner.ScanResult result = rescan(scanner);
@@ -107,7 +104,7 @@ public class PerforceDirtyFilesHandler {
     return status != null;
   }
 
-  private ThrowableComputable<UnversionedScopeScanner.ScanResult, VcsException> createScanner() {
+  private ThrowableSupplier<UnversionedScopeScanner.ScanResult, VcsException> createScanner() {
     UnversionedScopeScanner scanner = new UnversionedScopeScanner(myProject) {
       @Override
       protected void checkCanceled() {
@@ -129,12 +126,12 @@ public class PerforceDirtyFilesHandler {
     }
   }
 
-  private UnversionedScopeScanner.ScanResult rescan(ThrowableComputable<UnversionedScopeScanner.ScanResult, VcsException> scanner)
+  private UnversionedScopeScanner.ScanResult rescan(ThrowableSupplier<UnversionedScopeScanner.ScanResult, VcsException> scanner)
     throws VcsException {
     myIsActive = true;
     myPreviousRescanProblem = false;
     try {
-      return scanner.compute();
+      return scanner.get();
     }
     catch (VcsException e) {
       myPreviousRescanProblem = true;
