@@ -5,52 +5,42 @@ import com.google.common.collect.Lists;
 import consulo.annotation.component.ComponentScope;
 import consulo.annotation.component.ServiceAPI;
 import consulo.annotation.component.ServiceImpl;
-import consulo.container.boot.ContainerPathManager;
-import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
-import consulo.logging.Logger;
 import consulo.application.progress.ProgressIndicator;
 import consulo.application.progress.ProgressManager;
-import consulo.project.Project;
-import consulo.util.lang.Pair;
-import consulo.util.lang.ref.Ref;
-import consulo.platform.Platform;
-import consulo.util.io.FileUtil;
 import consulo.application.util.LineTokenizer;
+import consulo.container.boot.ContainerPathManager;
+import consulo.logging.Logger;
+import consulo.perforce.localize.PerforceLocalize;
+import consulo.platform.Platform;
+import consulo.project.Project;
+import consulo.util.collection.ArrayUtil;
+import consulo.util.collection.HashingStrategy;
+import consulo.util.collection.JBIterable;
+import consulo.util.collection.Maps;
+import consulo.util.collection.MultiMap;
+import consulo.util.io.FileUtil;
+import consulo.util.lang.Pair;
 import consulo.util.lang.StringUtil;
+import consulo.util.lang.SystemProperties;
+import consulo.util.lang.ref.SimpleReference;
 import consulo.versionControlSystem.FilePath;
 import consulo.versionControlSystem.VcsConfiguration;
 import consulo.versionControlSystem.VcsException;
 import consulo.versionControlSystem.change.ChangeListManager;
+import consulo.versionControlSystem.change.ContentRevisionCache;
 import consulo.versionControlSystem.change.LocalChangeList;
 import consulo.versionControlSystem.history.VcsRevisionNumber;
-import consulo.versionControlSystem.change.ContentRevisionCache;
+import consulo.versionControlSystem.util.VcsUtil;
 import consulo.versionControlSystem.versionBrowser.ChangeBrowserSettings;
 import consulo.virtualFileSystem.StandardFileSystems;
-import consulo.virtualFileSystem.util.VirtualFileUtil;
 import consulo.virtualFileSystem.VirtualFile;
-import consulo.util.collection.ArrayUtil;
-import consulo.util.collection.HashingStrategy;
-import consulo.util.collection.Maps;
-import consulo.util.lang.SystemProperties;
-import consulo.util.collection.JBIterable;
-import consulo.util.collection.MultiMap;
-import consulo.versionControlSystem.util.VcsUtil;
-import org.jspecify.annotations.Nullable;
+import consulo.virtualFileSystem.util.VirtualFileUtil;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import org.jetbrains.idea.perforce.ChangeListData;
 import org.jetbrains.idea.perforce.ClientVersion;
-import consulo.perforce.localize.PerforceLocalize;
 import org.jetbrains.idea.perforce.ServerVersion;
-import org.jetbrains.idea.perforce.application.ConnectionKey;
-import org.jetbrains.idea.perforce.application.FileGrouper;
-import org.jetbrains.idea.perforce.application.LocalPathsSet;
-import org.jetbrains.idea.perforce.application.PerforceClient;
-import org.jetbrains.idea.perforce.application.PerforceManager;
-import org.jetbrains.idea.perforce.application.PerforceNumberNameSynchronizer;
-import org.jetbrains.idea.perforce.application.PerforceShelf;
-import org.jetbrains.idea.perforce.application.PerforceVcs;
-import org.jetbrains.idea.perforce.application.PerforceVcsRevisionNumber;
-import org.jetbrains.idea.perforce.application.ShelvedChange;
+import org.jetbrains.idea.perforce.application.*;
 import org.jetbrains.idea.perforce.application.annotation.AnnotationInfo;
 import org.jetbrains.idea.perforce.changesBrowser.FileChange;
 import org.jetbrains.idea.perforce.merge.BaseRevision;
@@ -62,6 +52,7 @@ import org.jetbrains.idea.perforce.perforce.jobs.JobsSearchSpecificator;
 import org.jetbrains.idea.perforce.perforce.jobs.PerforceJob;
 import org.jetbrains.idea.perforce.perforce.login.LoginSupport;
 import org.jetbrains.idea.perforce.perforce.login.PerforceLoginManager;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -74,18 +65,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -271,7 +251,7 @@ public final class PerforceRunner implements PerforceRunnerI {
     private P4Connection getNotNullConnection(P4File file) throws VcsException {
         P4Connection connection = myConnectionManager.getConnectionForFile(file);
         if (connection == null) {
-            throw new VcsException(PerforceLocalize.errorNoConnectionForFile(file.getLocalPath()).get());
+            throw new VcsException(PerforceLocalize.errorNoConnectionForFile(file.getLocalPath()));
         }
         return connection;
     }
@@ -348,7 +328,7 @@ public final class PerforceRunner implements PerforceRunnerI {
         String clientFile = P4File.unescapeWildcards(FileUtil.toSystemIndependentName(path));
         P4File p4File = path2File.get(clientFile);
         if (p4File == null) {
-            throw new VcsException(PerforceLocalize.errorInvalidFileFstatMapping(clientFile, new ArrayList<>(path2File.keySet())).get());
+            throw new VcsException(PerforceLocalize.errorInvalidFileFstatMapping(clientFile, new ArrayList<>(path2File.keySet())));
         }
         return p4File;
     }
@@ -358,7 +338,7 @@ public final class PerforceRunner implements PerforceRunnerI {
         Map<P4File, FStat> map = fstatBulk(Collections.singletonList(p4File));
         FStat result = map.get(p4File);
         if (result == null) {
-            throw new VcsException(PerforceLocalize.errorNoFstatForFile(p4File, map).get());
+            throw new VcsException(PerforceLocalize.errorNoFstatForFile(p4File, map));
         }
         return result;
     }
@@ -513,7 +493,7 @@ public final class PerforceRunner implements PerforceRunnerI {
                     delete(p4File);
                 }
                 else {
-                    delete(p4File, changeList.longValue());
+                    delete(p4File, changeList);
                 }
             }
             else {
@@ -523,7 +503,7 @@ public final class PerforceRunner implements PerforceRunnerI {
                         delete(p4File);
                     }
                     else {
-                        delete(p4File, changeList.longValue());
+                        delete(p4File, changeList);
                     }
                 }
                 catch (Exception ex) {
@@ -537,7 +517,7 @@ public final class PerforceRunner implements PerforceRunnerI {
             if (file.exists()) {
                 boolean res = file.delete();
                 if (!res) {
-                    throw new VcsException(PerforceLocalize.exceptionTextCannotDeleteLocalFile(file).get());
+                    throw new VcsException(PerforceLocalize.exceptionTextCannotDeleteLocalFile(file));
                 }
             }
         }
@@ -1062,7 +1042,6 @@ public final class PerforceRunner implements PerforceRunnerI {
     }
 
     private static String dateSpec(Date after, Date before, Long afterChange, Long beforeChange, boolean strictlyAfter) {
-
         if (after == null && before == null && afterChange == null && beforeChange == null) {
             return "";
         }
@@ -1073,7 +1052,7 @@ public final class PerforceRunner implements PerforceRunnerI {
             result.append(DATE_SPEC_DATE_FORMAT.format(after.toInstant().atZone(ZoneId.systemDefault())));
         }
         else if (afterChange != null) {
-            result.append(afterChange.longValue() + (strictlyAfter ? 1 : 0));
+            result.append(afterChange + (strictlyAfter ? 1 : 0));
         }
         else {
             result.append(DATE_SPEC_DATE_FORMAT.format(Instant.ofEpochMilli(0).atZone(ZoneId.systemDefault())));
@@ -1534,7 +1513,7 @@ public final class PerforceRunner implements PerforceRunnerI {
             else {
                 LOG.debug("Problem while doing '" + consumer.getCommand().getName() + "': " + stderr);
             }
-            Ref<VcsException> vcsExceptionRef = new Ref<>();
+            SimpleReference<VcsException> vcsExceptionRef = new SimpleReference<>();
             try {
                 execResult.allowSafeStdoutUsage(inputStream -> {
                     try {
@@ -1723,7 +1702,7 @@ public final class PerforceRunner implements PerforceRunnerI {
         // construct the command-line
         ExecResult retVal = new ExecResult();
         if (!mySettings.ENABLED) {
-            retVal.setException(new VcsException(PerforceLocalize.exceptionTextPerforceIntegrationIsDisabled().get()));
+            retVal.setException(new VcsException(PerforceLocalize.exceptionTextPerforceIntegrationIsDisabled()));
             retVal.setStderr(PerforceLocalize.exceptionTextPerforceIntegrationIsDisabled().get());
             return retVal;
         }
@@ -1733,8 +1712,8 @@ public final class PerforceRunner implements PerforceRunnerI {
             String presentableCmdLine = StringUtil.join(p4cmd, " ") + " " + StringUtil.join(args, " ");
             ProgressIndicator progressIndicator = ProgressManager.getInstance().getProgressIndicator();
             if (progressIndicator != null) {
-                progressIndicator.setText2(PerforceLocalize.progressText2P4Status(StringUtil.trimLog(presentableCmdLine, 239).trim()).get());
-                progressIndicator.setText(PerforceLocalize.progressTextPerforceCommand().get());
+                progressIndicator.setText2(PerforceLocalize.progressText2P4Status(StringUtil.trimLog(presentableCmdLine, 239).trim()));
+                progressIndicator.setText(PerforceLocalize.progressTextPerforceCommand());
             }
 
             if (mySettings.showCmds) {
@@ -1791,7 +1770,7 @@ public final class PerforceRunner implements PerforceRunnerI {
     private static File createArgumentFile(Collection<String> args) throws VcsException {
         try {
             File tempFile = FileUtil.createTempFile("p4batch", ".txt");
-            FileUtil.writeToFile(tempFile, StringUtil.join(args, System.lineSeparator()));
+            FileUtil.writeToFile(tempFile, StringUtil.join(args, Platform.current().os().lineSeparator().getSeparatorString()));
             tempFile.deleteOnExit();
             return tempFile;
         }
@@ -1885,7 +1864,7 @@ public final class PerforceRunner implements PerforceRunnerI {
                     }
                 }
                 else {
-                    throw new VcsException(PerforceLocalize.errorP4ReturnedErrorCode(result.getExitCode()).get());
+                    throw new VcsException(PerforceLocalize.errorP4ReturnedErrorCode(result.getExitCode()));
                 }
             }
         }
@@ -1968,7 +1947,7 @@ public final class PerforceRunner implements PerforceRunnerI {
             }
             return line;
         }
-        throw new VcsException(PerforceLocalize.errorP4WhereWrongResult(result).get());
+        throw new VcsException(PerforceLocalize.errorP4WhereWrongResult(result));
     }
 
     public ClientVersion getClientVersion() {
@@ -2003,7 +1982,7 @@ public final class PerforceRunner implements PerforceRunnerI {
         ExecResult result = executeP4Command(command.getArguments(), connection);
         checkError(result, connection);
         if (result.getStdout().contains("can't move to an existing file")) {
-            throw new VcsException(PerforceLocalize.exceptionTextCannotAssureNoFileBeingOnServer(to.getLocalPath()).get());
+            throw new VcsException(PerforceLocalize.exceptionTextCannotAssureNoFileBeingOnServer(to.getLocalPath()));
         }
     }
 
