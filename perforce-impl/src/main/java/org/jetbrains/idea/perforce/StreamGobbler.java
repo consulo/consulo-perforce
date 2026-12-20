@@ -17,19 +17,10 @@ package org.jetbrains.idea.perforce;
 
 import consulo.logging.Logger;
 import consulo.util.io.FileUtil;
-import consulo.util.lang.function.ThrowableConsumer;
+import consulo.util.lang.function.ThrowingConsumer;
 import org.jspecify.annotations.Nullable;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
 
 public final class StreamGobbler implements CancellableRunnable {
     private static final Logger LOG = Logger.getInstance(StreamGobbler.class);
@@ -124,7 +115,7 @@ public final class StreamGobbler implements CancellableRunnable {
     /**
      * Should be called only once, since it might be backed by temp file which is immediately deleted
      */
-    public void allowSafeStreamUsage(ThrowableConsumer<InputStream, IOException> consumer) throws IOException {
+    public void allowSafeStreamUsage(ThrowingConsumer<InputStream, IOException> consumer) throws IOException {
         if (! myResultUsedOnce) {
             LOG.warn("Result taken from StreamGobbler more than once. " +
                               "An error, since the result might have been backed by a temp file which is already deleted.", new Throwable());
@@ -139,7 +130,7 @@ public final class StreamGobbler implements CancellableRunnable {
                 is = new ByteArrayInputStream(myInMemoryContents.toByteArray());
             }
         try {
-            consumer.consume(is);
+            consumer.acceptWithException(is);
         }
         finally {
             try {

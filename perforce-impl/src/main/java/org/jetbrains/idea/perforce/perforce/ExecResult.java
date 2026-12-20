@@ -13,12 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package org.jetbrains.idea.perforce.perforce;
 
-import consulo.util.lang.function.ThrowableConsumer;
-import org.jspecify.annotations.Nullable;
+import consulo.util.lang.function.ThrowingConsumer;
 import org.jetbrains.idea.perforce.StreamGobbler;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -82,12 +81,12 @@ public final class ExecResult {
         myStderr = stderr;
     }
 
-    public void allowSafeStdoutUsage(ThrowableConsumer<InputStream, IOException> consumer) throws IOException {
+    public void allowSafeStdoutUsage(ThrowingConsumer<InputStream, IOException> consumer) throws IOException {
         if (myOutputGobbler != null) {
             myOutputGobbler.allowSafeStreamUsage(consumer);
         }
         else {
-            consumer.consume(new ByteArrayInputStream(myStdout.getBytes(myCharset)));
+            consumer.acceptWithException(new ByteArrayInputStream(myStdout.getBytes(myCharset)));
         }
     }
 

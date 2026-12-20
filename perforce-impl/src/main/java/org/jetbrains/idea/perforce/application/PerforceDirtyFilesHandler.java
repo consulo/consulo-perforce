@@ -8,7 +8,7 @@ import consulo.disposer.Disposable;
 import consulo.disposer.Disposer;
 import consulo.logging.Logger;
 import consulo.project.Project;
-import consulo.util.lang.function.ThrowableSupplier;
+import consulo.util.lang.function.ThrowingSupplier;
 import consulo.versionControlSystem.FilePath;
 import consulo.versionControlSystem.VcsException;
 import consulo.versionControlSystem.VcsMappingListener;
@@ -82,7 +82,7 @@ public class PerforceDirtyFilesHandler {
   }
 
   public Set<String> scanAndGetMissingFiles(ChangeListManagerGate addGate, ProgressIndicator progress) throws VcsException {
-    ThrowableSupplier<UnversionedScopeScanner.ScanResult, VcsException> scanner = createScanner();
+    ThrowingSupplier<UnversionedScopeScanner.ScanResult, VcsException> scanner = createScanner();
 
     progress.checkCanceled();
     UnversionedScopeScanner.ScanResult result = rescan(scanner);
@@ -104,7 +104,7 @@ public class PerforceDirtyFilesHandler {
     return status != null;
   }
 
-  private ThrowableSupplier<UnversionedScopeScanner.ScanResult, VcsException> createScanner() {
+  private ThrowingSupplier<UnversionedScopeScanner.ScanResult, VcsException> createScanner() {
     UnversionedScopeScanner scanner = new UnversionedScopeScanner(myProject) {
       @Override
       protected void checkCanceled() {
@@ -126,12 +126,12 @@ public class PerforceDirtyFilesHandler {
     }
   }
 
-  private UnversionedScopeScanner.ScanResult rescan(ThrowableSupplier<UnversionedScopeScanner.ScanResult, VcsException> scanner)
+  private UnversionedScopeScanner.ScanResult rescan(ThrowingSupplier<UnversionedScopeScanner.ScanResult, VcsException> scanner)
     throws VcsException {
     myIsActive = true;
     myPreviousRescanProblem = false;
     try {
-      return scanner.get();
+      return scanner.getWithException();
     }
     catch (VcsException e) {
       myPreviousRescanProblem = true;
