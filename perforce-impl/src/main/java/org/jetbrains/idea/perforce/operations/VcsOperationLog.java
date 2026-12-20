@@ -21,7 +21,7 @@ import consulo.util.collection.HashingStrategy;
 import consulo.util.collection.Maps;
 import consulo.util.collection.MultiMap;
 import consulo.util.io.FileUtil;
-import consulo.util.lang.function.ThrowableRunnable;
+import consulo.util.lang.function.ThrowingRunnable;
 import consulo.util.xml.serializer.annotation.AbstractCollection;
 import consulo.versionControlSystem.AbstractVcsHelper;
 import consulo.versionControlSystem.VcsException;
@@ -37,17 +37,7 @@ import org.jetbrains.idea.perforce.perforce.login.PerforceLoginManager;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.SequencedSet;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 
 @Singleton
 @State(name = "VcsOperationLog", storages = @Storage(StoragePathMacros.WORKSPACE_FILE))
@@ -266,8 +256,8 @@ public final class VcsOperationLog implements PersistentStateComponent<VcsOperat
             myAuthorized = authorized;
         }
 
-        private @Nullable Map<ThrowableRunnable<VcsException>, Collection<VcsOperation>> mergeOperations() throws VcsConnectionProblem {
-            Map<ThrowableRunnable<VcsException>, Collection<VcsOperation>> result = new LinkedHashMap<>();
+        private @Nullable Map<ThrowingRunnable<VcsException>, Collection<VcsOperation>> mergeOperations() throws VcsConnectionProblem {
+            Map<ThrowingRunnable<VcsException>, Collection<VcsOperation>> result = new LinkedHashMap<>();
 
             MultiMap<P4Connection, VcsOperation> byConnection = new MultiMap<>();
 
@@ -299,7 +289,7 @@ public final class VcsOperationLog implements PersistentStateComponent<VcsOperat
             return result;
         }
 
-        private void mergeRevert(Map<ThrowableRunnable<VcsException>, Collection<VcsOperation>> result,
+        private void mergeRevert(Map<ThrowingRunnable<VcsException>, Collection<VcsOperation>> result,
                                  P4Connection connection,
                                  Collection<VcsOperation> operations) {
             if (operations.size() == 1) {
@@ -318,7 +308,7 @@ public final class VcsOperationLog implements PersistentStateComponent<VcsOperat
             }, operations);
         }
 
-        private void handleNonMergeableOperation(Map<ThrowableRunnable<VcsException>, Collection<VcsOperation>> result,
+        private void handleNonMergeableOperation(Map<ThrowingRunnable<VcsException>, Collection<VcsOperation>> result,
                                                  VcsOperation operation) {
             result.put(() -> operation.execute(myProject, myContext), Collections.singletonList(operation));
         }
@@ -366,7 +356,7 @@ public final class VcsOperationLog implements PersistentStateComponent<VcsOperat
             }
 
             try {
-                Map<ThrowableRunnable<VcsException>, Collection<VcsOperation>> map = mergeOperations();
+                Map<ThrowingRunnable<VcsException>, Collection<VcsOperation>> map = mergeOperations();
                 if (map == null) {
                     pushBackOperations();
                     AbstractVcsHelper.getInstance(myProject)
@@ -374,8 +364,8 @@ public final class VcsOperationLog implements PersistentStateComponent<VcsOperat
                     return false;
                 }
 
-                for (Map.Entry<ThrowableRunnable<VcsException>, Collection<VcsOperation>> entry : map.entrySet()) {
-                    entry.getKey().run();
+                for (Map.Entry<ThrowingRunnable<VcsException>, Collection<VcsOperation>> entry : map.entrySet()) {
+                    entry.getKey().runWithException();
                     myRemaining.removeAll(entry.getValue());
                 }
             }
