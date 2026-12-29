@@ -1041,7 +1041,13 @@ public final class PerforceRunner implements PerforceRunnerI {
         return parsePerforceChangeLists(execResult.getStdout(), connection, new PerforceChangeCache(myProject));
     }
 
-    private static String dateSpec(Date after, Date before, Long afterChange, Long beforeChange, boolean strictlyAfter) {
+    private static String dateSpec(
+        @Nullable Date after,
+        @Nullable Date before,
+        @Nullable Long afterChange,
+        @Nullable Long beforeChange,
+        boolean strictlyAfter
+    ) {
         if (after == null && before == null && afterChange == null && beforeChange == null) {
             return "";
         }

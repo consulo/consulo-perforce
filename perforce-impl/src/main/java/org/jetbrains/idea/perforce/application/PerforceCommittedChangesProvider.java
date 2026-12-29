@@ -133,7 +133,7 @@ public class PerforceCommittedChangesProvider implements CachingCommittedChanges
         if (connections.size() == 1) {
             return new PerforceVersionFilterComponent(myProject, connections.iterator().next(), showDateFilter);
         }
-        return new PerforceOnlyDatesVersionFilterComponent();
+        return new PerforceOnlyDatesVersionFilterComponent(showDateFilter);
     }
 
     @Override
